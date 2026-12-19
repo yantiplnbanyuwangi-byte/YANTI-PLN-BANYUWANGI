@@ -1,0 +1,234 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwnerData(data) {
+      return isVerifiedUser() && data.ownerId == request.auth.uid;
+    }
+
+    function isValidCoverUrl(url) {
+      return url is string
+        && url.size() <= 500
+        && (
+          url == ''
+          || url.matches('^/api/media/[a-fA-F0-9\\-]+\\.(jpg|jpeg|png|webp|gif)$')
+          || url.matches('^/src/assets/images/[a-zA-Z0-9_\\-]+\\.(jpg|jpeg|png|webp)$')
+          || url.matches('^https://.+')
+        );
+    }
+
+    function isValidPhotoUrl(url) {
+      return url is string
+        && url.size() >= 1
+        && url.size() <= 500
+        && (
+          url.matches('^/api/media/[a-fA-F0-9\\-]+\\.(jpg|jpeg|png|webp|gif)$')
+          || url.matches('^https://.+')
+        );
+    }
+
+    function albumBelongsToUser(albumId) {
+      let albumPath = /databases/$(database)/documents/albums/$(albumId);
+      return exists(albumPath) && get(albumPath).data.ownerId == request.auth.uid;
+    }
+
+    // --- Validation Blueprints (Anti-Update-Gap) ---
+    function isValidAlbum(data, albumId) {
+      return data.keys().hasAll([
+          'id',
+          'ownerId',
+          'name',
+          'description',
+          'coverUrl',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'ownerId',
+          'name',
+          'description',
+          'coverUrl',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.id == albumId
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 60
+        && data.description is string && data.description.size() <= 240
+        && isValidCoverUrl(data.coverUrl)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPhoto(data, photoId) {
+      return data.keys().hasAll([
+          'id',
+          'ownerId',
+          'albumId',
+          'albumName',
+          'title',
+          'caption',
+          'takenDate',
+          'location',
+          'imageUrl',
+          'fileName',
+          'mimeType',
+          'sizeBytes',
+          'width',
+          'height',
+          'isFavorite',
+          'uploadedByName',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'ownerId',
+          'albumId',
+          'albumName',
+          'title',
+          'caption',
+          'takenDate',
+          'location',
+          'imageUrl',
+          'fileName',
+          'mimeType',
+          'sizeBytes',
+          'width',
+          'height',
+          'isFavorite',
+          'uploadedByName',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.id == photoId
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.albumId is string
+        && data.albumId.size() <= 128
+        && data.albumId.matches('^[a-zA-Z0-9_\\-]*$')
+        && data.albumName is string && data.albumName.size() <= 60
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 100
+        && data.caption is string && data.caption.size() <= 500
+        && data.takenDate is string
+        && data.takenDate.size() <= 10
+        && data.takenDate.matches('^(|[0-9]{4}-[0-9]{2}-[0-9]{2})$')
+        && data.location is string && data.location.size() <= 100
+        && isValidPhotoUrl(data.imageUrl)
+        && data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 180
+        && data.mimeType in ['image/jpeg', 'image/png', 'image/webp', 'image/gif']
+        && data.sizeBytes is int && data.sizeBytes >= 1 && data.sizeBytes <= 10485760
+        && data.width is int && data.width >= 1 && data.width <= 20000
+        && data.height is int && data.height >= 1 && data.height <= 20000
+        && data.isFavorite is bool
+        && data.uploadedByName is string && data.uploadedByName.size() >= 1 && data.uploadedByName.size() <= 80
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // --- /albums/{albumId} ---
+    match /albums/{albumId} {
+      allow get: if isVerifiedUser()
+        && isValidId(albumId)
+        && isOwnerData(existing());
+
+      allow list: if isVerifiedUser()
+        && existing().ownerId == request.auth.uid;
+
+      allow create: if isVerifiedUser()
+        && isValidId(albumId)
+        && isValidAlbum(incoming(), albumId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(albumId)
+        && isValidAlbum(incoming(), albumId)
+        && isOwnerData(existing())
+        && incoming().ownerId == existing().ownerId
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'coverUrl', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['coverUrl', 'updatedAt'])
+        );
+
+      allow delete: if isVerifiedUser()
+        && isValidId(albumId)
+        && isOwnerData(existing());
+    }
+
+    // --- /photos/{photoId} ---
+    match /photos/{photoId} {
+      allow get: if isVerifiedUser()
+        && isValidId(photoId)
+        && isOwnerData(existing());
+
+      allow list: if isVerifiedUser()
+        && existing().ownerId == request.auth.uid;
+
+      allow create: if isVerifiedUser()
+        && isValidId(photoId)
+        && isValidPhoto(incoming(), photoId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (incoming().albumId == '' || albumBelongsToUser(incoming().albumId));
+
+      allow update: if isVerifiedUser()
+        && isValidId(photoId)
+        && isValidPhoto(incoming(), photoId)
+        && isOwnerData(existing())
+        && incoming().ownerId == existing().ownerId
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().imageUrl == existing().imageUrl
+        && incoming().fileName == existing().fileName
+        && incoming().mimeType == existing().mimeType
+        && incoming().sizeBytes == existing().sizeBytes
+        && incoming().width == existing().width
+        && incoming().height == existing().height
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['isFavorite', 'updatedAt'])
+          || (
+            incoming().diff(existing()).affectedKeys().hasOnly(['title', 'caption', 'takenDate', 'location', 'albumId', 'albumName', 'updatedAt'])
+            && (incoming().albumId == '' || albumBelongsToUser(incoming().albumId))
+          )
+        );
+
+      allow delete: if isVerifiedUser()
+        && isValidId(photoId)
+        && isOwnerData(existing());
+    }
+  }
+}

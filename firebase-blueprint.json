@@ -1,0 +1,201 @@
+{
+  "entities": {
+    "Album": {
+      "title": "Album Keluarga",
+      "description": "Pengelompokan foto keluarga milik pengguna.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "ID unik album yang sama dengan document ID."
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID Firebase milik pemilik album."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Nama album keluarga."
+        },
+        "description": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 240,
+          "description": "Catatan singkat mengenai isi album."
+        },
+        "coverUrl": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 500,
+          "description": "URL sampul album (relatif /api/media/, /src/assets/images/, atau string kosong)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu server saat album dibuat."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu server saat album terakhir diubah."
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "name",
+        "description",
+        "coverUrl",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Photo": {
+      "title": "Foto Keluarga",
+      "description": "Metadata foto keluarga yang diunggah ke server media dan disimpan referensinya di Firestore.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "ID unik foto yang sama dengan document ID."
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID Firebase milik pengunggah foto."
+        },
+        "albumId": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]*$",
+          "description": "ID album terkait atau string kosong jika tanpa album."
+        },
+        "albumName": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 60,
+          "description": "Nama album untuk tampilan cepat."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Judul foto keluarga."
+        },
+        "caption": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 500,
+          "description": "Cerita atau keterangan di balik foto."
+        },
+        "takenDate": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 10,
+          "pattern": "^(|[0-9]{4}-[0-9]{2}-[0-9]{2})$",
+          "description": "Tanggal pengambilan foto (YYYY-MM-DD) atau kosong."
+        },
+        "location": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 100,
+          "description": "Lokasi pengambilan foto."
+        },
+        "imageUrl": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500,
+          "pattern": "^(/api/media/[a-fA-F0-9\\-]+\\.(jpg|jpeg|png|webp|gif)|https://.+)$",
+          "description": "URL aman ke berkas gambar yang diunggah."
+        },
+        "fileName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 180,
+          "description": "Nama file asli untuk referensi tampilan."
+        },
+        "mimeType": {
+          "type": "string",
+          "enum": ["image/jpeg", "image/png", "image/webp", "image/gif"],
+          "description": "Tipe MIME berkas gambar."
+        },
+        "sizeBytes": {
+          "type": "integer",
+          "description": "Ukuran berkas dalam byte (1 s.d. 10485760)."
+        },
+        "width": {
+          "type": "integer",
+          "description": "Lebar gambar dalam piksel."
+        },
+        "height": {
+          "type": "integer",
+          "description": "Tinggi gambar dalam piksel."
+        },
+        "isFavorite": {
+          "type": "boolean",
+          "description": "Penanda foto favorit keluarga."
+        },
+        "uploadedByName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Nama tampilan pengguna yang mengunggah foto."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu server saat foto diunggah."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu server saat metadata foto terakhir diubah."
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "albumId",
+        "albumName",
+        "title",
+        "caption",
+        "takenDate",
+        "location",
+        "imageUrl",
+        "fileName",
+        "mimeType",
+        "sizeBytes",
+        "width",
+        "height",
+        "isFavorite",
+        "uploadedByName",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/albums/{albumId}": {
+      "schema": { "$ref": "#/entities/Album" },
+      "description": "Album foto keluarga yang dibuat dan dikelola oleh masing-masing pengguna terautentikasi."
+    },
+    "/photos/{photoId}": {
+      "schema": { "$ref": "#/entities/Photo" },
+      "description": "Metadata foto keluarga yang diunggah; biner gambar disimpan di endpoint media server, bukan di dalam dokumen Firestore."
+    }
+  }
+}

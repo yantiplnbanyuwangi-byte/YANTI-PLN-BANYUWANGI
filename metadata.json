@@ -1,0 +1,6 @@
+{
+  "name": "Rumah Kenangan",
+  "description": "Galeri dan tempat unggah foto keluarga sederhana untuk menyimpan, mengelompokkan dalam album, dan mengenang momen berharga bersama.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
